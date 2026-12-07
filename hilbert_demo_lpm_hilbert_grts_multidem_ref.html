@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hilbert curve sampling demo</title>
+<style>
+:root{color-scheme:light;--bg:#fafaf7;--fg:#1c1c1a;--mut:#6b6b66;--card:#fff;--bd:#dcdcd4;--ac:#0f6cbd;--hot:#d13438;--dot:#b9b9b0}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#161614;--fg:#ecece6;--mut:#9a9a92;--card:#1f1f1c;--bd:#38382f;--ac:#4aa3f0;--hot:#ff6b6e;--dot:#4a4a44}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:36px 0 4px}
+p{margin:4px 0 12px;color:var(--mut);max-width:70ch}
+.row{display:flex;flex-wrap:wrap;gap:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;flex:1 1 300px;min-width:0}
+.card h3{font-size:15px;margin:0 0 6px}
+canvas{width:100%;max-width:360px;aspect-ratio:1;display:block;margin:0 auto;border:1px solid var(--bd);border-radius:6px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin:8px 0 12px}
+.ctl label{display:flex;gap:8px;align-items:center;font-size:14px}
+input[type=range]{width:160px;accent-color:var(--ac)}
+button{background:var(--ac);color:#fff;border:0;border-radius:6px;padding:6px 14px;font:inherit;cursor:pointer}
+.r4 .card{flex:1 1 220px}
+table{border-collapse:collapse;width:100%;min-width:520px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--bd)}
+th:first-child,td:first-child{text-align:left}td.best{font-weight:700;color:var(--ac)}
+#tbl h3{font-size:15px;margin:18px 0 6px}select{font:inherit;padding:2px 6px}#leg{font-size:13px}
+.refs h3{font-size:15px;margin:20px 0 4px}.refs ul{margin:0;padding-left:20px}.refs li{margin:6px 0;max-width:85ch}.refs li span{color:var(--mut);display:block}
+.st{font-size:13px;color:var(--mut);text-align:center;margin-top:6px;font-variant-numeric:tabular-nums}
+</style></head><body><main>
+<h1>Space-filling curves for balanced sampling</h1>
+<p>A Hilbert curve turns a 2D square into a 1D line while keeping nearby points nearby. Spread points evenly along the line and they spread evenly across the square.</p>
+
+<h2>1. The curve and its locality</h2>
+<p>Pick a stretch of the 1D line (the colored part). It always maps to a compact region of the square.</p>
+<div class="card" style="max-width:420px"><canvas id="cv0"></canvas>
+<div class="ctl"><label>Level <input type="range" id="lvl" min="1" max="6" value="4"><b id="lvlv"></b></label>
+<label>Start <input type="range" id="a" min="0" max="999" value="300"></label>
+<label>Length <input type="range" id="w" min="5" max="500" value="120"></label></div>
+<div class="st" id="st0"></div></div>
+
+<h2>2. Random vs. systematic vs. Hilbert sampling</h2>
+<p>Systematic (grid) is the classic regular lattice of about √n rows and columns, shifted by a single random offset, so it spreads in both x and y. Hilbert stratified slices the curve into n equal pieces and jitters one point in each. GRTS (randomized quadtree order, then systematic) and LPM (local pivotal method) choose from a frame of 4,000 uniform points. Progressive: golden-ratio sequence through the curve, colored by order, so any prefix is well spread. Lower cell-count variance and larger minimum distance mean a more even spread.</p>
+<div class="ctl"><label>Points <input type="range" id="n" min="10" max="1000" value="200"><b id="nv"></b></label>
+<label><input type="checkbox" id="showc"> show curve</label><button id="re">Resample</button></div>
+<div class="row r4">
+<div class="card"><h3>Random</h3><canvas id="cv1"></canvas><div class="st" id="st1"></div></div>
+<div class="card"><h3>Systematic (grid, random start)</h3><canvas id="cv6"></canvas><div class="st" id="st6"></div></div>
+<div class="card"><h3>GRTS</h3><canvas id="cv8"></canvas><div class="st" id="st8"></div></div>
+<div class="card"><h3>Local pivotal (LPM)</h3><canvas id="cv9"></canvas><div class="st" id="st9"></div></div>
+<div class="card"><h3>Hilbert stratified</h3><canvas id="cv2"></canvas><div class="st" id="st2"></div></div>
+<div class="card"><h3>Hilbert progressive</h3><canvas id="cv3"></canvas><div class="st" id="st3"></div></div></div>
+
+<h2>3. Balanced subsample of a clustered dataset</h2>
+<p>5,000 units with five variables: x and y (three clusters of unequal size, shown in gray), D3 (skewed, log-normal, differs by cluster), D4 (tracks x) and D5 (bimodal). The plots show x and y only. Systematic samples order the data and take every k-th unit from a random start (red). Simple random and serpentine strips use x and y only. GRTS (randomized quadtree order), LPM (nearest undecided neighbors compete for inclusion) and Hilbert use as many variables as you choose below, so the extra variables shape which units are picked.</p>
+<div class="ctl"><label>Subsample size <input type="range" id="k" min="10" max="300" value="60"><b id="kv"></b></label>
+<label>Variables used by GRTS, LPM, Hilbert <select id="dm"><option value="2">2 (x, y)</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5 (all)</option></select></label><button id="re2">Resample</button></div>
+<div class="row r4">
+<div class="card"><h3>Simple random</h3><canvas id="cv4"></canvas><div class="st" id="st4"></div></div>
+<div class="card"><h3>Systematic (serpentine strips)</h3><canvas id="cv7"></canvas><div class="st" id="st7"></div></div>
+<div class="card"><h3>GRTS<span class="dd"></span></h3><canvas id="cv10"></canvas><div class="st" id="st10"></div></div>
+<div class="card"><h3>Local pivotal (LPM)<span class="dd"></span></h3><canvas id="cv11"></canvas><div class="st" id="st11"></div></div>
+<div class="card"><h3>Hilbert systematic<span class="dd"></span></h3><canvas id="cv5"></canvas><div class="st" id="st5"></div></div></div>
+
+<h2>4. Spread, balance, distributional fidelity and estimating means</h2>
+<p>Each method draws the subsample size set above, repeated as many times as the Trials slider says (more trials give steadier averages but take longer). "xy only" rows give GRTS, LPM and Hilbert just x and y; "all 5 variables" rows let them use D3 to D5 as well. Lower is better except where noted; the best value in each column is highlighted.</p>
+<p><b>Spread and balance (x, y):</b> cluster share error (average gap between the sample's cluster shares and the true shares, in percentage points), cell count error (RMS gap between observed and expected counts per 8×8 grid cell) and coverage (share of well-populated cells with at least one sample, higher is better).</p>
+<p><b>Spread and balance (all 5 variables):</b> marginal bin count error (each variable is cut into population deciles; RMS gap between observed and expected counts per decile, relative to the expected count, averaged over variables), mean distance to nearest sample (for 150 fixed reference units, the average 5D distance to the closest sampled unit, so smaller means fewer gaps) and mean nearest-neighbor spacing (average 5D distance from each sampled unit to its closest other sampled unit, higher means less clumping).</p>
+<p><b>Distributional fidelity (averaged over all 5 variables):</b> SD error (relative gap between standard deviations), KS distance (largest gap between the sample and population cumulative distributions) and correlation error (average gap across the 10 pairwise correlations).</p>
+<p><b>Estimating population means (over trials):</b> RMSE of the sample mean for each variable, in population SDs, plus the average RMSE, the average absolute bias (noisy with few trials) and efficiency versus simple random sampling (simple random's mean squared error divided by the method's, so above 1 beats simple random; higher is better).</p>
+<div class="ctl"><label>Trials <input type="range" id="tr" min="10" max="500" step="10" value="60"><b id="trv">60</b></label><button id="re3">Run trials</button></div>
+<div id="tbl"></div>
+
+<h2>5. How closely does each sample follow the population distribution?</h2>
+<p>Cumulative distribution of one variable: the thick gray curve is the population, the colored curves are the samples from section 3. The closer a curve hugs the gray one, the better that sample captures the variable (smaller KS value). Resample in section 3 to draw new samples.</p>
+<div class="ctl"><label>Variable <select id="vr"></select></label></div>
+<canvas id="cv12" style="max-width:560px;aspect-ratio:8/5"></canvas><div id="leg" class="st"></div>
+
+<h2>References and credits</h2>
+<p>The techniques in this demo come from the researchers below. The code on this page is a compact teaching implementation, so any errors or simplifications are not theirs.</p>
+<div class="refs">
+<h3>Space-filling curves</h3>
+<ul>
+<li>Hilbert, D. (1891). Über die stetige Abbildung einer Linie auf ein Flächenstück. <i>Mathematische Annalen</i>, 38(3), 459–460.<span>The Hilbert curve.</span></li>
+<li>Peano, G. (1890). Sur une courbe, qui remplit toute une aire plane. <i>Mathematische Annalen</i>, 36(1), 157–160.<span>The first space-filling curve, which Hilbert’s construction followed.</span></li>
+<li>Skilling, J. (2004). Programming the Hilbert curve. <i>AIP Conference Proceedings</i>, 707, 381–387.<span>The algorithm used here to convert between curve position and coordinates in any number of dimensions.</span></li>
+<li>Gerber, M., &amp; Chopin, N. (2015). Sequential quasi Monte Carlo. <i>Journal of the Royal Statistical Society: Series B</i>, 77(3), 509–579.<span>Sorting points along a Hilbert curve to carry low-discrepancy sampling into higher dimensions.</span></li>
+<li>Weyl, H. (1916). Über die Gleichverteilung von Zahlen mod. Eins. <i>Mathematische Annalen</i>, 77(3), 313–352.<span>The equidistribution theory behind the golden-ratio sequence used for progressive samples.</span></li>
+</ul>
+<h3>Spatially balanced sampling</h3>
+<ul>
+<li>Stevens, D. L., Jr., &amp; Olsen, A. R. (2004). Spatially balanced sampling of natural resources. <i>Journal of the American Statistical Association</i>, 99(465), 262–278.<span>Generalized random tessellation stratified (GRTS) sampling. This demo omits the reverse hierarchical ordering and uses equal inclusion probabilities.</span></li>
+<li>Grafström, A., Lundström, N. L. P., &amp; Schelin, L. (2012). Spatially balanced sampling through the pivotal method. <i>Biometrics</i>, 68(2), 514–520.<span>The local pivotal method (LPM). This demo uses the version that pairs a unit with its single nearest undecided neighbor.</span></li>
+<li>Deville, J.-C., &amp; Tillé, Y. (1998). Unequal probability sampling without replacement through a splitting method. <i>Biometrika</i>, 85(1), 89–101.<span>The pivotal method that LPM builds on.</span></li>
+</ul>
+<h3>Classical sampling designs and efficiency</h3>
+<ul>
+<li>Neyman, J. (1934). On the two different aspects of the representative method: the method of stratified sampling and the method of purposive selection. <i>Journal of the Royal Statistical Society</i>, 97(4), 558–625.<span>Stratified sampling, the idea behind taking one point per equal slice of the curve.</span></li>
+<li>Madow, W. G., &amp; Madow, L. H. (1944). On the theory of systematic sampling, I. <i>Annals of Mathematical Statistics</i>, 15(1), 1–24.<span>Systematic sampling with a random start.</span></li>
+<li>Kish, L. (1965). <i>Survey Sampling</i>. Wiley.<span>The design effect, which the “efficiency vs simple random” column is the inverse of.</span></li>
+</ul>
+<h3>Evaluation measures and supporting tools</h3>
+<ul>
+<li>Kolmogorov, A. N. (1933). Sulla determinazione empirica di una legge di distribuzione. <i>Giornale dell’Istituto Italiano degli Attuari</i>, 4, 83–91; Smirnov, N. (1948). Table for estimating the goodness of fit of empirical distributions. <i>Annals of Mathematical Statistics</i>, 19(2), 279–281.<span>The Kolmogorov–Smirnov distance used to compare sample and population distributions.</span></li>
+<li>Bentley, J. L. (1975). Multidimensional binary search trees used for associative searching. <i>Communications of the ACM</i>, 18(9), 509–517.<span>The k-d tree used for fast nearest-neighbor search in LPM.</span></li>
+<li>Box, G. E. P., &amp; Muller, M. E. (1958). A note on the generation of random normal deviates. <i>Annals of Mathematical Statistics</i>, 29(2), 610–611.<span>Generating the clustered demo data.</span></li>
+<li>Fisher, R. A., &amp; Yates, F. (1938). <i>Statistical Tables for Biological, Agricultural and Medical Research</i>. Oliver &amp; Boyd; Durstenfeld, R. (1964). Algorithm 235: Random permutation. <i>Communications of the ACM</i>, 7(7), 420.<span>The shuffle used for random ordering.</span></li>
+</ul>
+</div>
+<p>The serpentine-strip systematic sample, the grid-with-random-start baseline, and the way extra variables are passed to GRTS, LPM and Hilbert sampling are simple constructions made for this demo, not methods taken from the papers above.</p>
+</main>
+<script>
+const S=360,$=id=>document.getElementById(id),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const bitsFor=d=>Math.max(1,Math.min(16,Math.floor(52/d)));
+// ---- Hilbert curve (Skilling), any dimension ----
+function i2c(h,dim,bits){const T=dim*bits,X=new Array(dim).fill(0);
+ for(let j=0;j<T;j++){X[j%dim]|=(Math.floor(h/2**(T-1-j))%2)<<(bits-1-Math.floor(j/dim))}
+ let t=X[dim-1]>>1;for(let i=dim-1;i>0;i--)X[i]^=X[i-1];X[0]^=t;
+ for(let Q=2;Q!==1<<bits;Q<<=1){const P=Q-1;for(let i=dim-1;i>=0;i--){if(X[i]&Q)X[0]^=P;else{t=(X[0]^X[i])&P;X[0]^=t;X[i]^=t}}}
+ return X}
+function c2i(c,bits){const dim=c.length,X=c.slice();
+ for(let Q=1<<(bits-1);Q>1;Q>>=1){const P=Q-1;for(let i=0;i<dim;i++){if(X[i]&Q)X[0]^=P;else{const t=(X[0]^X[i])&P;X[0]^=t;X[i]^=t}}}
+ for(let i=1;i<dim;i++)X[i]^=X[i-1];let t=0;
+ for(let Q=1<<(bits-1);Q>1;Q>>=1)if(X[dim-1]&Q)t^=Q-1;
+ for(let i=0;i<dim;i++)X[i]^=t;
+ let h=0;for(let j=0;j<dim*bits;j++)h=h*2+((X[j%dim]>>(bits-1-Math.floor(j/dim)))&1);return h}
+function curveMap(u,dim=2){const b=bitsFor(dim),T=dim*b,h=Math.min(Math.floor(u*2**T),2**T-1);
+ return i2c(h,dim,b).map(c=>(c+Math.random())/2**b)}
+// ---- canvas helpers ----
+function ctx(id){const c=$(id);c.width=c.height=S*2;const x=c.getContext("2d");x.scale(2,2);return x}
+const X0=ctx("cv0"),X1=ctx("cv1"),X2=ctx("cv2"),X3=ctx("cv3"),X4=ctx("cv4"),X5=ctx("cv5"),X6=ctx("cv6"),X7=ctx("cv7"),X8=ctx("cv8"),X9=ctx("cv9"),X10=ctx("cv10"),X11=ctx("cv11");
+function path(x,L,lo,hi,color,lw){const n=1<<L,N=n*n,cs=S/n;x.strokeStyle=color;x.lineWidth=lw;x.beginPath();
+ for(let h=lo;h<hi;h++){const c=i2c(h,2,L),px=(c[0]+.5)*cs,py=(c[1]+.5)*cs;h===lo?x.moveTo(px,py):x.lineTo(px,py)}x.stroke()}
+// ---- 1. explorer ----
+function drawCurve(){const L=+$("lvl").value,n=1<<L,N=n*n,cs=S/n;$("lvlv").textContent=L;
+ const a=+$("a").value/1000,w=+$("w").value/1000,lo=Math.floor(a*N),hi=Math.min(N,Math.max(lo+1,Math.floor((a+w)*N)));
+ const x=X0;x.clearRect(0,0,S,S);
+ for(let h=lo;h<hi;h++){const c=i2c(h,2,L);x.fillStyle=`hsla(${(h-lo)/(hi-lo)*280},75%,55%,.55)`;x.fillRect(c[0]*cs,c[1]*cs,cs,cs)}
+ path(x,L,0,N,css("--dot"),1);path(x,L,lo,hi,css("--fg"),2);
+ $("st0").textContent=`Line segment [${a.toFixed(2)}, ${Math.min(1,a+w).toFixed(2)}] covers ${((hi-lo)/N*100).toFixed(1)}% of the square (${hi-lo} of ${N} cells)`}
+// ---- 2. comparison ----
+let R,PR,off;
+function cellVar(p,g=8){const c=new Array(g*g).fill(0);for(const[x,y]of p)c[Math.min(g-1,x*g|0)*g+Math.min(g-1,y*g|0)]++;
+ const m=p.length/(g*g);return c.reduce((s,v)=>s+(v-m)**2,0)/c.length}
+function minDist(p){let b=1e9;for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++){const d=Math.hypot(p[i][0]-p[j][0],p[i][1]-p[j][1]);if(d<b)b=d}return b}
+function dots(x,p,col,r=3){x.clearRect(0,0,S,S);
+ if($("showc").checked)path(x,4,0,256,css("--dot"),1);
+ p.forEach((q,i)=>{x.fillStyle=col(i,p.length);x.beginPath();x.arc(q[0]*S,q[1]*S,r,0,6.2832);x.fill()})}
+function grid(x){x.strokeStyle=css("--bd");x.lineWidth=1;x.beginPath();for(let i=1;i<8;i++){x.moveTo(i*S/8,0);x.lineTo(i*S/8,S);x.moveTo(0,i*S/8);x.lineTo(S,i*S/8)}x.stroke()}
+function stat(id,p){$(id).textContent=`cell-count variance ${cellVar(p).toFixed(2)} | min distance ${minDist(p).toFixed(4)}`}
+function resample(){FRM=Array.from({length:4000},()=>[Math.random(),Math.random()]);R=Array.from({length:1000},()=>[Math.random(),Math.random()]);off=Math.random();
+ const phi=(Math.sqrt(5)-1)/2;PR=Array.from({length:1000},(_,i)=>curveMap((off+phi*i)%1));drawCmp()}
+let SP=[],SY=[],GP=[],LP=[],FRM=[],spN=0;
+function raster(u,n,b){const r=Math.max(1,Math.round(Math.sqrt(n))),v=u*r,row=Math.floor(v),f=v-row;return[row%2?1-f:f,(row+b)/r]}
+function drawCmp(){const n=+$("n").value;$("nv").textContent=n;
+ const r=R.slice(0,n),pr=PR.slice(0,n);
+ if(spN!==n){SP=Array.from({length:n},(_,i)=>curveMap((i+Math.random())/n));const a=Math.random(),b=Math.random();SY=Array.from({length:n},(_,i)=>raster((i+a)/n,n,b));GP=grts(FRM,n).map(i=>FRM[i]);LP=lpm(FRM,n,50).map(i=>FRM[i]);spN=n}
+ const c=css("--ac");
+ for(const[x,p]of[[X1,r],[X6,SY],[X8,GP],[X9,LP],[X2,SP],[X3,pr]]){dots(x,p,(i,N)=>x===X3?`hsl(${i/N*280},75%,50%)`:c);grid(x)}
+ stat("st1",r);stat("st6",SY);stat("st8",GP);stat("st9",LP);stat("st2",SP);stat("st3",pr)}
+// ---- 3. clustered subsample ----
+const sizes=[3000,1500,500],ctr=[[.25,.3],[.72,.35],[.5,.8]],D=[],cl=[];
+const gs=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(6.2832*Math.random());
+sizes.forEach((s,k)=>{for(let i=0;i<s;i++){D.push([Math.min(.999,Math.max(0,ctr[k][0]+.07*gs())),Math.min(.999,Math.max(0,ctr[k][1]+.07*gs()))]);cl.push(k)}});
+{const z=[0,.5,1],o=[0,.1,-.1],raw=D.map((q,i)=>{const c=cl[i];return[Math.exp(z[c]+.45*gs()),q[0]*.7+.12*gs()+o[c],Math.random()<.5?.3+.06*gs():.75+.1*gs()]});
+ for(let j=0;j<3;j++){let lo=1e9,hi=-1e9;raw.forEach(r=>{lo=Math.min(lo,r[j]);hi=Math.max(hi,r[j])});D.forEach((q,i)=>q.push((raw[i][j]-lo)/(hi-lo)*.999))}}
+const hc={};
+function hOrd(d){if(hc[d])return hc[d];const b=bitsFor(d),m=2**b,key=D.map(q=>c2i(q.slice(0,d).map(v=>Math.min(m-1,v*m|0)),b));
+ return hc[d]=D.map((_,i)=>i).sort((x,y)=>key[x]-key[y]||x-y)}
+const ordX=D.map((_,i)=>i).sort((a,b)=>D[a][0]-D[b][0]||D[a][1]-D[b][1]);
+//LPM-START
+function lpm(P,k,g,d=2){if(d>2)return lpmKD(P,k,d);const n=P.length,gg=g*g,pi=new Float64Array(n).fill(k/n),cs=1/g,cid=new Int32Array(n),cnt=new Int32Array(gg),st=new Int32Array(gg+1),it=new Int32Array(n),pos=new Int32Array(n),act=new Int32Array(n),ap=new Int32Array(n),dead=new Uint8Array(n),cc=q=>Math.min(g-1,q*g|0);
+ for(let i=0;i<n;i++){cid[i]=cc(P[i][1])*g+cc(P[i][0]);cnt[cid[i]]++;act[i]=i;ap[i]=i}
+ for(let c=0;c<gg;c++)st[c+1]=st[c]+cnt[c];
+ const f=st.slice(0,gg);for(let i=0;i<n;i++){pos[i]=f[cid[i]];it[f[cid[i]]++]=i}
+ let an=n;
+ const drop=u=>{dead[u]=1;pi[u]=Math.round(pi[u]);const c=cid[u],l=st[c]+--cnt[c],j=it[l],p=pos[u];it[p]=j;pos[j]=p;it[l]=u;pos[u]=l;const q=ap[u],e=act[--an];act[q]=e;ap[e]=q;act[an]=u;ap[u]=an},
+ chk=u=>{if(!dead[u]&&(pi[u]<1e-9||pi[u]>1-1e-9))drop(u)};
+ while(an>1){const i=act[Math.random()*an|0],x=P[i][0],y=P[i][1],cx=cc(x),cy=cc(y);let best=1e9,bj=-1;
+  for(let r=0;r<=g;r++){for(let yy=Math.max(0,cy-r);yy<=Math.min(g-1,cy+r);yy++){const step=(yy===cy-r||yy===cy+r)?1:2*r;
+    for(let xx=cx-r;xx<=cx+r;xx+=step){if(xx<0||xx>=g)continue;const c=yy*g+xx;
+     for(let q=st[c],e=q+cnt[c];q<e;q++){const j=it[q];if(j!==i){const dx=P[j][0]-x,dy=P[j][1]-y,d=dx*dx+dy*dy;if(d<best){best=d;bj=j}}}}}
+   if(bj>=0&&best<=r*cs*r*cs)break}
+  const a=pi[i],b=pi[bj],t=a+b;
+  if(t<1){if(Math.random()*t<a){pi[i]=t;pi[bj]=0}else{pi[bj]=t;pi[i]=0}}
+  else if(Math.random()*(2-t)<1-b){pi[i]=1;pi[bj]=t-1}else{pi[bj]=1;pi[i]=t-1}
+  chk(i);chk(bj)}
+ if(an===1&&Math.random()<pi[act[0]])pi[act[0]]=1;
+ const out=[];for(let i=0;i<n;i++)if(pi[i]>.5)out.push(i);return out}
+function grts(P,k,d=2){const n=P.length,L=Math.min(7,Math.floor(50/d)),o=[],shuf=a=>{for(let t=a.length-1;t>0;t--){const u=Math.random()*(t+1)|0;[a[t],a[u]]=[a[u],a[t]]}return a};
+ // randomized quadtree order: at every cell, visit its non-empty child cells in random order
+ const rec=(ids,l)=>{if(ids.length===1||l===L){for(const i of shuf(ids))o.push(i);return}
+  const g=new Map();for(const i of ids){let q=0;for(let j=0;j<d;j++)q=q*2+(Math.floor(P[i][j]*2**(l+1))&1);const c=g.get(q);if(c)c.push(i);else g.set(q,[i])}
+  for(const c of shuf([...g.values()]))rec(c,l+1)};
+ rec(Array.from({length:n},(_,i)=>i),0);
+ const st=Math.random();return Array.from({length:k},(_,m)=>o[Math.min(n-1,Math.floor((st+m)*n/k))])}
+const kdc=new WeakMap();
+function kdBuild(P,d){const n=P.length,X=new Float64Array(n*d),idx=Int32Array.from({length:n},(_,i)=>i),lo=[],hi=[],lc=[],rc=[],sd=[],sv=[],par=[],leaf=new Int32Array(n);
+ for(let i=0;i<n;i++)for(let j=0;j<d;j++)X[i*d+j]=P[i][j];
+ const build=(a,b,p)=>{const id=lo.length;lo.push(a);hi.push(b);par.push(p);lc.push(-1);rc.push(-1);sd.push(0);sv.push(0);
+  if(b-a<=6){for(let q=a;q<b;q++)leaf[idx[q]]=id;return id}
+  let best=-1,bd=0;for(let j=0;j<d;j++){let mn=1e9,mx=-1e9;for(let q=a;q<b;q++){const v=X[idx[q]*d+j];if(v<mn)mn=v;if(v>mx)mx=v}if(mx-mn>best){best=mx-mn;bd=j}}
+  idx.subarray(a,b).sort((u,v)=>X[u*d+bd]-X[v*d+bd]);const m=(a+b)>>1;sd[id]=bd;sv[id]=X[idx[m]*d+bd];
+  lc[id]=build(a,m,id);rc[id]=build(m,b,id);return id};
+ build(0,n,-1);return{X,idx,lo,hi,lc,rc,sd,sv,par,leaf,cnt0:Int32Array.from(hi,(h,i)=>h-lo[i])}}
+function lpmKD(P,k,d){const n=P.length;let T=kdc.get(P);if(!T){T={};kdc.set(P,T)}
+ const t=T[d]||(T[d]=kdBuild(P,d)),{X,idx,lo,hi,lc,rc,sd,sv,par,leaf}=t,na=t.cnt0.slice(),al=new Uint8Array(n).fill(1),
+ pi=new Float64Array(n).fill(k/n),act=new Int32Array(n),ap=new Int32Array(n);
+ for(let i=0;i<n;i++){act[i]=i;ap[i]=i}
+ let an=n,best,bj,qi,qo;
+ const drop=u=>{pi[u]=Math.round(pi[u]);al[u]=0;for(let v=leaf[u];v>=0;v=par[v])na[v]--;const q=ap[u],e=act[--an];act[q]=e;ap[e]=q;act[an]=u;ap[u]=an},
+ chk=u=>{if(al[u]&&(pi[u]<1e-9||pi[u]>1-1e-9))drop(u)},
+ nn=v=>{if(na[v]===0)return;
+  if(lc[v]<0){for(let q=lo[v];q<hi[v];q++){const j=idx[q];if(j===qi||!al[j])continue;let s=0;for(let t=0;t<d&&s<best;t++){const z=X[j*d+t]-X[qo+t];s+=z*z}if(s<best){best=s;bj=j}}return}
+  const df=X[qo+sd[v]]-sv[v],a=df<0?lc[v]:rc[v],b=df<0?rc[v]:lc[v];nn(a);if(df*df<best)nn(b)};
+ while(an>1){const i=act[Math.random()*an|0];qi=i;qo=i*d;best=1e9;bj=-1;nn(0);
+  const a=pi[i],b=pi[bj],t=a+b;
+  if(t<1){if(Math.random()*t<a){pi[i]=t;pi[bj]=0}else{pi[bj]=t;pi[i]=0}}
+  else if(Math.random()*(2-t)<1-b){pi[i]=1;pi[bj]=t-1}else{pi[bj]=1;pi[i]=t-1}
+  chk(i);chk(bj)}
+ if(an===1&&Math.random()<pi[act[0]])pi[act[0]]=1;
+ const out=[];for(let i=0;i<n;i++)if(pi[i]>.5)out.push(i);return out}
+//LPM-END
+let ordS=[],ordK=0;
+function stripOrd(k){if(ordK===k)return ordS;const n=D.length,m=Math.max(1,Math.round(Math.sqrt(k))),per=Math.ceil(n/m),o=[];
+ for(let t=0;t<m;t++){const st=ordX.slice(t*per,(t+1)*per).sort((a,b)=>D[a][1]-D[b][1]||D[a][0]-D[b][0]);if(t%2)st.reverse();for(const i of st)o.push(i)}
+ ordS=o;ordK=k;return o}
+function pickRand(k){const n=D.length,idx=D.map((_,i)=>i);for(let i=0;i<k;i++){const j=i+Math.random()*(n-i)|0;[idx[i],idx[j]]=[idx[j],idx[i]]}return idx.slice(0,k)}
+function pickSys(o,k){const n=o.length,st=Math.random();return Array.from({length:k},(_,m)=>o[Math.min(n-1,Math.floor((st+m)*n/k))])}
+function drawSub(){const k=+$("k").value,n=D.length;$("kv").textContent=k;
+ const d=+$("dm").value,rs=pickRand(k),ss=pickSys(stripOrd(k),k),gr=grts(D,k,d),lp=lpm(D,k,100,d),hs=pickSys(hOrd(d),k);
+ document.querySelectorAll(".dd").forEach(e=>e.textContent=" ("+d+"D)");
+ for(const[x,sel,id]of[[X4,rs,"st4"],[X7,ss,"st7"],[X10,gr,"st10"],[X11,lp,"st11"],[X5,hs,"st5"]]){x.clearRect(0,0,S,S);x.fillStyle=css("--dot");
+  D.forEach(q=>x.fillRect(q[0]*S,q[1]*S,1.4,1.4));x.fillStyle=css("--hot");
+  sel.forEach(i=>{x.beginPath();x.arc(D[i][0]*S,D[i][1]*S,3.5,0,6.2832);x.fill()});
+  const c=[0,0,0];sel.forEach(i=>c[cl[i]]++);$(id).textContent=`per cluster: ${c.join(" / ")}  (ideal ${(k*.6).toFixed(0)} / ${(k*.3).toFixed(0)} / ${(k*.1).toFixed(0)})`}
+ last=[["Simple random",rs],["Systematic strips (xy)",ss],["GRTS ("+d+"D)",gr],["LPM ("+d+"D)",lp],["Hilbert ("+d+"D)",hs]];drawCdf()}
+// ---- 4. trials ----
+const G=8,ND=5,VN=["X","Y","D3 (skewed)","D4 (tracks X)","D5 (bimodal)"],n0=D.length,PAL=["#d62728","#e69f00","#2ca02c","#cc3b8e","#0f6cbd"],PAIRS=[];
+for(let a=0;a<ND;a++)for(let b=a+1;b<ND;b++)PAIRS.push([a,b]);
+const cellOf=D.map(q=>Math.min(G-1,q[0]*G|0)*G+Math.min(G-1,q[1]*G|0)),cellFr=new Array(G*G).fill(0);
+cellOf.forEach(c=>cellFr[c]++);cellFr.forEach((v,i)=>cellFr[i]=v/n0);
+function mom(idx){const k=idx.length,m=new Array(ND).fill(0),v=new Array(ND).fill(0);
+ idx.forEach(i=>{for(let j=0;j<ND;j++)m[j]+=D[i][j]/k});idx.forEach(i=>{for(let j=0;j<ND;j++)v[j]+=(D[i][j]-m[j])**2/k});
+ const s=v.map(Math.sqrt),cv=PAIRS.map(([a,b])=>{let c=0;idx.forEach(i=>c+=(D[i][a]-m[a])*(D[i][b]-m[b]));return c/k/((s[a]*s[b])||1)});return{m,s,cv}}
+const pop=mom(D.map((_,i)=>i)),rk=[],sv=[];
+for(let j=0;j<ND;j++){const v=D.map(q=>q[j]),o=v.map((_,i)=>i).sort((a,b)=>v[a]-v[b]),r=new Float64Array(n0);o.forEach((i,t)=>r[i]=(t+.5)/n0);rk.push(r);sv.push(o.map(i=>v[i]))}
+function ks(sel,j){const r=Float64Array.from(sel,i=>rk[j][i]).sort(),k=r.length;let d=0;for(let t=0;t<k;t++)d=Math.max(d,Math.abs((t+1)/k-r[t]),Math.abs(t/k-r[t]));return d}
+const bn=rk.map(r=>Uint8Array.from(r,v=>Math.min(9,v*10|0))),REF=Array.from({length:150},()=>Math.random()*n0|0),NA=9;
+const d2=(u,v)=>{let s=0;for(let t=0;t<ND;t++){const z=D[u][t]-D[v][t];s+=z*z}return s};
+function metrics(sel,k){const c=[0,0,0],cc=new Array(G*G).fill(0);sel.forEach(i=>{c[cl[i]]++;cc[cellOf[i]]++});
+ const bal=c.reduce((s,v,j)=>s+Math.abs(v/k-sizes[j]/n0),0)/3*100;let se=0,cov=0,tot=0;
+ cc.forEach((v,i)=>{const e=k*cellFr[i];se+=(v-e)**2;if(e>=.5){tot++;if(v>0)cov++}});
+ const q=mom(sel),me=[];let sde=0,kse=0,ce=0,be=0;
+ for(let j=0;j<ND;j++){me.push((q.m[j]-pop.m[j])/pop.s[j]);sde+=Math.abs(q.s[j]/pop.s[j]-1)/ND;kse+=ks(sel,j)/ND;
+  const bc=new Array(10).fill(0);sel.forEach(i=>bc[bn[j][i]]++);bc.forEach(v=>be+=(v-k/10)**2/(10*ND))}
+ q.cv.forEach((v,t)=>ce+=Math.abs(v-pop.cv[t])/PAIRS.length);
+ let cd=0,nn=0;for(const r of REF){let b=1e9;for(const i of sel){const s=d2(i,r);if(s<b)b=s}cd+=Math.sqrt(b)/REF.length}
+ for(const i of sel){let b=1e9;for(const j of sel){if(j!==i){const s=d2(i,j);if(s<b)b=s}}nn+=Math.sqrt(b)/k}
+ return[bal,Math.sqrt(se/(G*G)),cov/tot*100,sde,kse,ce,Math.sqrt(be)/(k/10),cd,nn,...me]}
+let runId=0;
+function runTrials(){const id=++runId,k=+$("k").value,T=Math.max(1,Math.min(1000,+$("tr").value||60)),M=[["Simple random",()=>pickRand(k)],["Systematic strips (xy)",()=>pickSys(stripOrd(k),k)],
+ ["GRTS, xy only",()=>grts(D,k,2)],["GRTS, all 5 variables",()=>grts(D,k,5)],["LPM, xy only",()=>lpm(D,k,100,2)],["LPM, all 5 variables",()=>lpm(D,k,100,5)],
+ ["Hilbert, xy only",()=>pickSys(hOrd(2),k)],["Hilbert, all 5 variables",()=>pickSys(hOrd(5),k)]];
+ const finish=(R,R2)=>{const tb=(cap,cols,rows)=>{const best=cols.map(([i,,,hi])=>rows.reduce((b,r)=>(hi?r[i]>b[i]:r[i]<b[i])?r:b));
+  return`<h3>${cap}</h3><div style="overflow-x:auto"><table><tr><th>Method (k = ${k}, ${T} trials)</th>`+cols.map(c=>`<th>${c[1]}</th>`).join("")+"</tr>"+
+   rows.map(r=>`<tr><td>${r[0]}</td>`+cols.map((c,x)=>`<td class="${best[x]===r?"best":""}">${r[c[0]].toFixed(c[2])}</td>`).join("")+"</tr>").join("")+"</table></div>"};
+  const vn=VN.map(v=>v.split(" ")[0]);
+  $("tbl").innerHTML=tb("Spread and balance (x, y)",[[1,"Cluster share error (pts)",1],[2,"Cell count error",2],[3,"Coverage (%)",1,1]],R)+
+   tb("Spread and balance (all 5 variables)",[[7,"Marginal bin count error (relative)",3],[8,"Mean distance to nearest sample",3],[9,"Mean nearest-neighbor spacing",3,1]],R)+
+   tb("Distributional fidelity (all 5 variables)",[[4,"SD error",3],[5,"KS distance",3],[6,"Correlation error",3]],R)+
+   tb("Estimating population means (error in population SDs)",[...vn.map((v,j)=>[1+j,"RMSE "+v,3]),[6,"Average RMSE",3],[7,"Average |bias|",3],[8,"Efficiency vs simple random",2,1]],R2)};
+ const acc=M.map(()=>new Array(NA+ND).fill(0)),sq=M.map(()=>new Array(ND).fill(0));let done=0;
+ const step=()=>{if(id!==runId)return;const end=Math.min(T,done+3);
+  for(;done<end;done++)M.forEach(([,f],m)=>{const r=metrics(f(),k);r.forEach((v,i)=>acc[m][i]+=v/T);for(let j=0;j<ND;j++)sq[m][j]+=r[NA+j]**2/T});
+  if(done<T){$("tbl").textContent=`Running trial ${done} of ${T}\u2026`;setTimeout(step,0);return}
+  const R=M.map(([nm],m)=>[nm,...acc[m]]),R2=M.map(([nm],m)=>{const ms=sq[m].reduce((s,v)=>s+v,0)/ND;
+   return[nm,...sq[m].map(Math.sqrt),Math.sqrt(ms),acc[m].slice(NA).reduce((s,v)=>s+Math.abs(v),0)/ND,ms]});
+  const base=R2[0][8];R2.forEach(r=>r[8]=base/r[8]);finish(R,R2)};step()}
+// ---- 5. distribution view ----
+const c12=$("cv12");c12.width=1120;c12.height=700;const X12=c12.getContext("2d");X12.scale(2,2);let last=[];
+$("vr").innerHTML=VN.map((n,i)=>`<option value="${i}">${n}</option>`).join("");
+function drawCdf(){const j=+$("vr").value,x=X12,W=560,H=350,m=34,px=v=>m+v*(W-m-10),py=f=>H-m-f*(H-m-12);x.clearRect(0,0,W,H);
+ x.strokeStyle=css("--bd");x.lineWidth=1;x.strokeRect(m,12,W-m-10,H-m-12);x.fillStyle=css("--mut");x.font="11px Segoe UI, sans-serif";
+ x.fillText("0",m-4,H-m+14);x.fillText("1",W-14,H-m+14);x.fillText("share of units at or below value (0 to 1)",m,H-6);x.fillText("1",m-12,20);x.fillText("0",m-12,H-m);
+ const line=(v,col,w)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.moveTo(px(0),py(0));v.forEach((u,t)=>{x.lineTo(px(u),py(t/v.length));x.lineTo(px(u),py((t+1)/v.length))});x.lineTo(px(1),py(1));x.stroke()};
+ line(sv[j],css("--dot"),6);
+ last.forEach(([nm,sel],t)=>line(sel.map(i=>D[i][j]).sort((a,b)=>a-b),PAL[t],1.6));
+ $("leg").innerHTML=`<span style="color:${css("--dot")}">&#9632;</span> Population &nbsp; `+last.map(([nm,sel],t)=>`<span style="color:${PAL[t]}">&#9632;</span> ${nm}: KS ${ks(sel,j).toFixed(3)}`).join(" &nbsp; ")}
+// ---- wire up ----
+["lvl","a","w"].forEach(i=>$(i).oninput=drawCurve);
+$("n").oninput=drawCmp;$("showc").onchange=drawCmp;$("re").onclick=()=>{spN=0;resample()};
+const runSoon=()=>{$("tbl").textContent="Running trials…";setTimeout(runTrials,30)};
+$("k").oninput=drawSub;$("k").onchange=runSoon;$("re3").onclick=runSoon;$("dm").onchange=drawSub;$("vr").onchange=drawCdf;$("tr").oninput=()=>$("trv").textContent=$("tr").value;$("tr").onchange=runSoon;$("re2").onclick=drawSub;
+matchMedia("(prefers-color-scheme:dark)").onchange=()=>{drawCurve();drawCmp();drawSub()};
+drawCurve();resample();drawSub();runSoon();
+</script></body></html>
